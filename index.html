@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow, noarchive" />
+<title>Mike &amp; Mark — Reels</title>
+<!--
+  A private screening room for Mike Wolf and Mark Lesser.
+
+  Nothing on this page is private by itself: the HTML is public. What is
+  private is the video. It lives in the `private-media` Supabase Storage bucket
+  (SOMA Auth project), which has no public URLs. After sign-in the page asks
+  Storage for a one-hour signed URL, and Storage grants it only if the
+  signed-in user's CONFIRMED email is listed for that file. Policy and list:
+  SOMA/standards/private-media.sql.
+
+  Built 2026-09-18 by Mike Wolf + Claude Opus 5 (CCc).
+-->
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --ink: #e6edf3; --muted: #8b949e;
+    --line: #30363d; --accent: #58a6ff; --warn: #f0b429;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    padding: max(24px, env(safe-area-inset-top)) 16px max(48px, env(safe-area-inset-bottom));
+  }
+  main { max-width: 960px; margin: 0 auto; }
+  h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 1.9rem; margin: 0 0 .25rem; }
+  .sub { color: var(--muted); margin: 0 0 1.75rem; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 1.5rem; }
+  label { display: block; font-size: .9rem; color: var(--muted); margin-bottom: .4rem; }
+  input[type=email] {
+    width: 100%; padding: .7rem .8rem; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); font-size: 1rem;
+  }
+  input[type=email]:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .row { display: flex; gap: .75rem; flex-wrap: wrap; margin-top: 1rem; }
+  button {
+    font: inherit; cursor: pointer; border-radius: 8px; padding: .65rem 1.1rem;
+    border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #0d1117; font-weight: 600; }
+  button:disabled { opacity: .6; cursor: default; }
+  .note { color: var(--muted); font-size: .9rem; margin-top: 1rem; }
+  .msg { margin-top: 1rem; padding: .75rem 1rem; border-radius: 8px; border: 1px solid var(--line); }
+  .msg.warn { border-color: var(--warn); color: var(--warn); }
+  .who { color: var(--muted); font-size: .9rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .who button { padding: .35rem .8rem; font-size: .85rem; }
+  video { width: 100%; max-width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; display: block; }
+  h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 1.35rem; margin: 1.75rem 0 .5rem; }
+  ol.chapters { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
+  ol.chapters li { border-bottom: 1px solid var(--line); }
+  ol.chapters button {
+    width: 100%; text-align: left; border: 0; border-radius: 0; background: transparent;
+    padding: .6rem .25rem; display: flex; gap: 1rem; align-items: baseline;
+  }
+  ol.chapters button:hover { background: var(--panel); }
+  ol.chapters .t { font-variant-numeric: tabular-nums; color: var(--accent); min-width: 3.2rem; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mike &amp; Mark</h1>
+  <p class="sub">A private screening room. Only Mike Wolf and Mark Lesser can watch what is here.</p>
+
+  <!-- Checking for an existing session -->
+  <section id="loading" class="card"><p style="margin:0">One moment…</p></section>
+
+  <!-- Signed out -->
+  <section id="signin" class="card" hidden>
+    <form id="email-form">
+      <label for="email">Sign in with your email address</label>
+      <input id="email" type="email" autocomplete="email" required placeholder="you@example.com" />
+      <div class="row">
+        <button class="primary" type="submit" id="send-btn">Email me a sign-in link</button>
+        <button type="button" id="google-btn">Continue with Google</button>
+      </div>
+    </form>
+    <div id="sent" class="msg" hidden></div>
+    <p class="note">
+      No password. We email you a one-time link; open it on this device and the reel appears.
+      If the page says the reel is not shared with that address, sign out and try another address you use.
+    </p>
+  </section>
+
+  <!-- Signed in -->
+  <section id="viewer" hidden>
+    <div class="who">
+      <span>Signed in as <strong id="who-email"></strong></span>
+      <button type="button" id="signout-btn">Sign out</button>
+    </div>
+
+    <div id="denied" class="msg warn" hidden></div>
+
+    <div id="player-wrap" hidden>
+      <h2 style="margin-top:0">17 September 2026 — highlights</h2>
+      <p class="sub" style="margin-bottom:1rem">
+        Twelve minutes cut from an hour on Zoom: agents, goals, agential material,
+        and a sorting algorithm built live on the call.
+      </p>
+      <video id="video" controls playsinline preload="metadata"></video>
+
+      <h2>Chapters</h2>
+      <ol class="chapters" id="chapters"></ol>
+      <p class="note">
+        The link to the video is issued fresh each time you open this page and lasts one hour.
+        If playback stops after a long pause, reload the page.
+      </p>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(() => {
+  const SUPABASE_URL = 'https://omfwcodoimjmbrhssvfl.supabase.co';
+  // Publishable key: public by design. It grants nothing on its own; the
+  // storage policy decides who may read the reel.
+  const SUPABASE_KEY = 'sb_publishable_vi2qDWjozUJ5mi9dwirkLA_rj6UaqLf';
+  const BUCKET = 'private-media';
+  const OBJECT = 'reels/2026-09-17-mike-wolf-mark-lesser.mp4';
+  const SIGNED_URL_SECONDS = 3600;
+
+  // Chapter start times in the reel, each landing on its title card.
+  // Measured from the built parts' real durations, not summed from the cut
+  // list: AAC frame padding adds ~0.3s per clip, ~2.4s by the last chapter.
+  const CHAPTERS = [
+    [3.50,   'The song lands — and it cost fifteen minutes'],
+    [78.80,  'Mark: can they have goals you did not give them?'],
+    [111.86, 'Mike asks Claude, live'],
+    [163.17, 'The symmetry: I did not have that goal either'],
+    [215.43, 'How you test for a goal — block it, and watch'],
+    [273.66, 'Is an LLM made of agential material?'],
+    [319.68, 'Bubble sort, and Levin’s criterion'],
+    [393.68, 'Mike prompts the sandbox into existence'],
+    [455.68, 'Closed loop versus open loop, perturbed'],
+    [545.93, 'Mark debugs it: it is six lines of code'],
+    [587.22, 'Delayed gratification — “I was right, Mike”'],
+    [671.23, 'Give it to the team, make a highlights reel'],
+    [704.30, 'A course, Car Talk style'],
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  const show = (id, on = true) => { $(id).hidden = !on; };
+
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' },
+  });
+
+  const home = () => window.location.origin + window.location.pathname;
+  // Sign-in returns through the SOMA auth relay. The shared project's own
+  // redirect allow-list is at its 2048-byte cap; the relay is allow-listed
+  // once and checks this site against public.auth_redirect_allow instead.
+  // It carries tokens in the URL fragment, which is why flowType is implicit.
+  const RELAY = 'https://soma-auth-relay.netlify.app/?to=';
+  const callback = () => RELAY + encodeURIComponent(home());
+
+  function fmt(t) {
+    const m = Math.floor(t / 60), s = Math.floor(t % 60);
+    return m + ':' + String(s).padStart(2, '0');
+  }
+
+  function renderChapters() {
+    const ol = $('chapters');
+    ol.innerHTML = '';
+    for (const [t, title] of CHAPTERS) {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button';
+      const ts = document.createElement('span'); ts.className = 't'; ts.textContent = fmt(t);
+      const tx = document.createElement('span'); tx.textContent = title;
+      b.append(ts, tx);
+      b.addEventListener('click', () => {
+        const v = $('video');
+        v.currentTime = t;
+        v.play().catch(() => {});
+        v.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      li.append(b);
+      ol.append(li);
+    }
+  }
+
+  async function showViewer(session) {
+    show('loading', false);
+    show('signin', false);
+    show('viewer', true);
+    $('who-email').textContent = session.user.email || '(no email)';
+    show('denied', false);
+    show('player-wrap', false);
+
+    const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(OBJECT, SIGNED_URL_SECONDS);
+    if (error || !data || !data.signedUrl) {
+      // Storage answers "not found" rather than "forbidden" when the policy
+      // refuses, so both mean the same thing to the reader.
+      $('denied').textContent =
+        'This reel is not shared with ' + (session.user.email || 'this account') +
+        '. If you have another address, sign out and use that one — or ask Mike to add this one.';
+      show('denied', true);
+      return;
+    }
+    $('video').src = data.signedUrl;
+    renderChapters();
+    show('player-wrap', true);
+  }
+
+  function showSignIn() {
+    show('loading', false);
+    show('viewer', false);
+    show('signin', true);
+  }
+
+  $('email-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = $('email').value.trim().toLowerCase();
+    if (!email) return;
+    const btn = $('send-btn');
+    btn.disabled = true; btn.textContent = 'Sending…';
+    const { error } = await sb.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: callback(), shouldCreateUser: true, data: { site_name: 'Mike & Mark — Reels' } },
+    });
+    btn.disabled = false; btn.textContent = 'Email me a sign-in link';
+    const box = $('sent');
+    box.classList.toggle('warn', !!error);
+    box.textContent = error
+      ? 'That did not send: ' + error.message
+      : 'Check ' + email + ' for a message from SOMA Network, and open the link on this device.';
+    show('sent', true);
+  });
+
+  $('google-btn').addEventListener('click', () => {
+    sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: callback() } });
+  });
+
+  $('signout-btn').addEventListener('click', async () => {
+    // Clear the screen first; a global sign-out waits on a server round-trip
+    // and the button looked dead for a second or two. Local scope forgets the
+    // session on this device immediately.
+    $('video').pause();
+    $('video').removeAttribute('src');
+    showSignIn();
+    await sb.auth.signOut({ scope: 'local' });
+  });
+
+  sb.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_IN' && session) showViewer(session);
+    if (event === 'SIGNED_OUT') showSignIn();
+  });
+
+  sb.auth.getSession().then(({ data }) => {
+    if (data && data.session) showViewer(data.session);
+    else showSignIn();
+  });
+})();
+</script>
+
+<script
+  src="/vendor/soma-feedback/soma-chip-loader.js"
+  data-site="mike-mark-reels"
+  data-endpoint="https://vpsmikewolf.duckdns.org/feedback-svc/feedback"
+  data-no-google
+  data-area="content"
+  defer>
+</script>
+</body>
+</html>
